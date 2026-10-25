@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java / JavaScript Print Highlighter</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#151515;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0}main{max-width:1300px;margin:0 auto;padding:20px}
+h1{font-size:1.35rem;margin:0 0 5px}p{margin:5px 0 15px;color:#444;font-size:.92rem}
+.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+label{font-weight:650;font-size:.89rem}select,button,input{font:inherit}select,input[type=number]{border:1px solid #818a97;border-radius:6px;background:white;padding:7px}button{border:1px solid #1d3551;border-radius:6px;background:white;padding:9px 13px;font-weight:650;cursor:pointer;color:#14273c}button.primary{background:#143d73;color:white}button:hover{filter:brightness(.94)}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #67a2fb;outline-offset:2px}
+.workspace{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{min-width:0}.panel h2{font-size:1rem;margin:9px 0}
+textarea,.preview{width:100%;min-height:470px;border:1px solid #9ea6b1;border-radius:6px;background:white;font-family:Consolas,'Liberation Mono',Menlo,monospace;font-size:13px;line-height:1.5;tab-size:4}
+textarea{padding:16px;resize:vertical;white-space:pre;overflow:auto;color:#171717}
+.preview{padding:16px;white-space:pre;overflow:auto;user-select:text;cursor:text;min-height:470px}
+.note{margin:10px 0;color:#424b59;font-size:.85rem}.status{font-size:.9rem;font-weight:600;color:#164e30;min-height:1.3em}
+@media(max-width:760px){.workspace{grid-template-columns:1fr}textarea,.preview{min-height:250px}}
+@media print{body{background:white}main{max-width:none;padding:0}.controls,.workspace .panel:first-child,.note,.status,p{display:none}.workspace{display:block}.preview{border:0;padding:0;overflow:visible;min-height:0;white-space:pre-wrap}h1,.panel h2{display:none}}
+</style>
+</head>
+<body><main>
+<h1>Java / JavaScript — Print-Friendly Syntax Highlighter</h1>
+<p>Paste code on the left. Copy the colored result as rich text into Google Docs, Word, or another document editor. Entirely offline: no libraries, uploads, or external requests.</p>
+<div class="controls">
+<label for="language">Language</label><select id="language"><option value="java">Java</option><option value="javascript">JavaScript</option></select>
+<label for="fontSize">Font size (pt)</label><input type="number" id="fontSize" value="10" min="7" max="24" step="1" style="width:68px">
+<label for="wrap"><input type="checkbox" id="wrap"> Wrap long lines</label>
+<button type="button" id="sample">Load sample</button>
+<button type="button" id="clear">Clear</button>
+</div>
+<div class="workspace">
+<section class="panel"><h2>1. Paste code</h2><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Source code" placeholder="Paste Java or JavaScript code here..."></textarea></section>
+<section class="panel"><h2>2. Highlighted result</h2><div id="preview" class="preview" role="region" tabindex="0" aria-label="Highlighted code; select to copy manually"></div>
+<div class="controls"><button class="primary" type="button" id="copy">Copy colored code</button><button type="button" id="select">Select colored code</button><button type="button" id="download">Save colored HTML</button></div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+</section></div>
+<p class="note"><strong>Google Docs:</strong> use <strong>Copy colored code</strong>, then normal paste (Ctrl/Cmd+V), not “Paste without formatting.” If D2L blocks clipboard permissions, use <strong>Select colored code</strong> and Ctrl/Cmd+C. Colors are applied inline so they survive rich-text paste. Printing from this page also prints only the highlighted code.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const palette={keyword:'#002D9C',type:'#6F1D82',string:'#006B3C',comment:'#586477',number:'#8B3B00',annotation:'#7B265E',operator:'#242424',plain:'#141414'};
+const kwJava=new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public record return sealed permits non-sealed short static strictfp super switch synchronized this throw throws transient try var void volatile while yield true false null').split(' '));
+const kwJS=new Set(('async await break case catch class const continue debugger default delete do else export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof undefined var void while with yield').split(' '));
+const typesJava=new Set(('String Integer Double Boolean Character Long Float Short Byte Object System Math Scanner ArrayList List Map HashMap Set HashSet Queue Deque Arrays Collections Exception RuntimeException IOException File StringBuilder StringBuffer Thread Override Deprecated SuppressWarnings').split(' '));
+const typesJS=new Set(('Array Object String Number Boolean BigInt Map Set WeakMap WeakSet Promise Date Math JSON RegExp Error TypeError Symbol console window document').split(' '));
+const htmlEscape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const tokens=[];function token(text,kind){if(text)tokens.push({text,kind});}
+function lex(src,lang){
+ tokens.length=0;let i=0;let prevSignificant='';
+ const js=lang==='javascript', keywords=js?kwJS:kwJava, types=js?typesJS:typesJava;
+ const isStart=c=>/[A-Za-z_$]/.test(c||'');const isPart=c=>/[\w$]/.test(c||'');
+ function takeWhile(fn){let start=i;while(i<src.length&&fn(src[i]))i++;return src.slice(start,i);}
+ function scanQuoted(quote){let start=i++;while(i<src.length){const c=src[i++];if(c==='\\'){if(i<src.length)i++;continue;}if(c===quote)break;}token(src.slice(start,i),'string');}
+ function scanTemplate(){let start=i++;while(i<src.length){if(src[i]==='\\'){i+=Math.min(2,src.length-i);continue;}if(src[i]==='`'){i++;break;}i++;}token(src.slice(start,i),'string');}
+ while(i<src.length){let c=src[i],n=src[i+1]||'';
+ if(/\s/.test(c)){token(takeWhile(v=>/\s/.test(v)),'plain');continue;}
+ if(c==='/'&&n==='/'){let start=i;i+=2;while(i<src.length&&src[i]!=='\n')i++;token(src.slice(start,i),'comment');continue;}
+ if(c==='/'&&n==='*'){let start=i;i+=2;while(i<src.length && !(src[i]==='*'&&src[i+1]==='/'))i++;if(i<src.length)i+=2;token(src.slice(start,i),'comment');continue;}
+ if(c==='"'||c==="'"){scanQuoted(c);prevSignificant='literal';continue;}
+ if(js&&c==='`'){scanTemplate();prevSignificant='literal';continue;}
+ // Common JS regular-expression literals (distinguished from division by preceding token).
+ if(js&&c==='/'&&n!=='='&&(/^(?:|[=([{,:;!?]|return|throw|case|=>)$/.test(prevSignificant))){let st=i++,escaped=false,inClass=false,ok=false;
+ while(i<src.length&&src[i]!=='\n'){let v=src[i++];if(escaped){escaped=false;continue;}if(v==='\\'){escaped=true;continue;}if(v==='[')inClass=true;else if(v===']')inClass=false;else if(v==='/'&&!inClass){ok=true;break;}}
+ if(ok){while(i<src.length&&/[a-z]/i.test(src[i]))i++;token(src.slice(st,i),'string');prevSignificant='literal';continue;}i=st;
+ }
+ if(c==='@'&&!js&&isStart(n)){let st=i++;takeWhile(isPart);token(src.slice(st,i),'annotation');prevSignificant='annotation';continue;}
+ if(/[0-9]/.test(c)||(c==='.'&&/[0-9]/.test(n))){let m=src.slice(i).match(/^(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)[fFdDlLnN]?/);if(m){token(m[0],'number');i+=m[0].length;prevSignificant='literal';continue;}}
+ if(isStart(c)){let word=takeWhile(isPart);let kind=keywords.has(word)?'keyword':types.has(word)?'type':'plain';token(word,kind);prevSignificant=word;continue;}
+ if(/[+*%=!<>?&|^~:\/-]/.test(c)){let op=takeWhile(v=>/[+*%=!<>?&|^~:\/-]/.test(v));token(op,'operator');prevSignificant=op;continue;}
+ token(c,'plain');i++;if(!/[\s]/.test(c))prevSignificant=c;
+ }
+ return tokens.map(t=>({...t}));
+}
+function colorHTML(toks,fontPt){return toks.map(({text,kind})=>`<span style="color:${palette[kind]};font-family:Consolas,'Courier New',monospace;font-size:${fontPt}pt;font-weight:${kind==='keyword'?'700':'400'};background-color:#ffffff">${htmlEscape(text)}</span>`).join('');}
+function fontPt(){return Math.max(7,Math.min(24,Number($('fontSize').value)||10));}
+function update(){let src=$('source').value;let toks=lex(src,$('language').value);$('preview').innerHTML=colorHTML(toks,fontPt());$('preview').style.fontSize=fontPt()+'pt';$('preview').style.whiteSpace=$('wrap').checked?'pre-wrap':'pre';$('status').textContent='';}
+function clipboardHTML(){
+ // Explicit HTML lines and nonbreaking indentation survive Google Docs paste
+ // more reliably than CSS white-space:pre alone.
+ const toks=lex($('source').value,$('language').value);
+ const lines=[''];
+ for(const {text,kind} of toks){
+   const parts=text.replace(/\t/g,'    ').split('\n');
+   for(let j=0;j<parts.length;j++){
+     if(j>0)lines.push('');
+     if(parts[j]){
+       const content=htmlEscape(parts[j]).replace(/ /g,'&nbsp;');
+       lines[lines.length-1]+=`<span style="color:${palette[kind]};font-family:Consolas,'Courier New',monospace;font-size:${fontPt()}pt;font-weight:${kind==='keyword'?'700':'400'};background-color:#ffffff">${content}</span>`;
+     }
+   }
+ }
+ return `<div style="color:#141414;background-color:#ffffff;font-family:Consolas,'Courier New',monospace;font-size:${fontPt()}pt;line-height:1.45">${lines.map(line=>`<div>${line||'<span>&nbsp;</span>'}</div>`).join('')}</div>`;
+}
+function selectPreview(){let el=$('preview'),sel=window.getSelection(),range=document.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);el.focus({preventScroll:true});}
+async function copyRich(){if(!$('source').value){$('status').textContent='Paste some code first.';return;}let html=clipboardHTML(),plain=$('source').value;
+ try{if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);$('status').textContent='Copied with colors. Paste normally into Google Docs or Word.';return;}}catch(e){}
+ // Legacy rich clipboard route also works in many file:// contexts.
+ try{selectPreview();if(document.execCommand('copy')){$('status').textContent='Copied selected colored code. Paste normally into your document.';return;}}catch(e){}
+ selectPreview();$('status').textContent='Clipboard access was blocked. Press Ctrl+C (Windows) or Cmd+C (Mac) now, then paste into Docs.';
+}
+$('source').addEventListener('input',update);$('language').addEventListener('change',update);$('fontSize').addEventListener('change',update);$('wrap').addEventListener('change',update);
+$('copy').addEventListener('click',copyRich);
+$('select').addEventListener('click',()=>{selectPreview();$('status').textContent='Highlighted code selected. Press Ctrl+C or Cmd+C, then paste into Docs.';});
+$('sample').addEventListener('click',()=>{$('source').value=$('language').value==='java'?`import java.util.ArrayList;\n\npublic class Example {\n    // Print every positive number.\n    public static void main(String[] args) {\n        ArrayList<Integer> nums = new ArrayList<>();\n        nums.add(42);\n        for (int n : nums) {\n            if (n > 0) System.out.println("Value: " + n);\n        }\n    }\n}`:`// Print every positive number.\nconst nums = [3, 42, -1];\nfor (const n of nums) {\n    if (n > 0) {\n        console.log("Value: " + n);\n    }\n}`;update();});
+$('clear').addEventListener('click',()=>{$('source').value='';update();$('source').focus();});
+$('download').addEventListener('click',()=>{let body=clipboardHTML();let html='<!doctype html><html><head><meta charset="utf-8"><title>Highlighted code</title></head><body>'+body+'</body></html>';let a=document.createElement('a'),u=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));a.href=u;a.download='highlighted-code.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);$('status').textContent='Saved a standalone HTML copy of the colored code.';});
+$('source').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=e.target.selectionStart,t=e.target.selectionEnd;e.target.setRangeText('    ',s,t,'end');update();}});
+update();
+</script></body></html>
