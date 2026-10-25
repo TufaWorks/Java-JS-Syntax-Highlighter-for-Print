@@ -29,10 +29,11 @@ textarea{padding:16px;resize:vertical;white-space:pre;overflow:auto;color:#17171
 <button type="button" id="sample">Load sample</button>
 <button type="button" id="clear">Clear</button>
 </div>
+<div class="controls"><button class="primary" type="button" id="copy">Copy colored code</button><button type="button" id="select">Select colored code</button><button type="button" id="download">Save colored HTML</button></div>
 <div class="workspace">
 <section class="panel"><h2>1. Paste code</h2><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Source code" placeholder="Paste Java or JavaScript code here..."></textarea></section>
 <section class="panel"><h2>2. Highlighted result</h2><div id="preview" class="preview" role="region" tabindex="0" aria-label="Highlighted code; select to copy manually"></div>
-<div class="controls"><button class="primary" type="button" id="copy">Copy colored code</button><button type="button" id="select">Select colored code</button><button type="button" id="download">Save colored HTML</button></div>
+
 <div id="status" class="status" role="status" aria-live="polite"></div>
 </section></div>
 <p class="note"><strong>Google Docs:</strong> use <strong>Copy colored code</strong>, then normal paste (Ctrl/Cmd+V), not “Paste without formatting.” If D2L blocks clipboard permissions, use <strong>Select colored code</strong> and Ctrl/Cmd+C. Colors are applied inline so they survive rich-text paste. Printing from this page also prints only the highlighted code.</p>
