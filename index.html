@@ -20,8 +20,8 @@ textarea{padding:16px;resize:vertical;white-space:pre;overflow:auto;color:#17171
 </style>
 </head>
 <body><main>
-<h1>Java / JavaScript — Print-Friendly Syntax Highlighter v1.2</h1>
-<p>Comments appear in bold italic burgundy with a pale gold highlight, to distinguish teaching notes from executable code. Paste code on the left. Copy the colored result as rich text into Google Docs, Word, or another document editor. Entirely offline: no libraries, uploads, or external requests.</p>
+<h1>Java / JavaScript — Print-Friendly Syntax Highlighter v1.3</h1>
+<p>Comments appear in bold italic burgundy without any background shading, to distinguish teaching notes from executable code. Paste code on the left. Copy the colored result as rich text into Google Docs, Word, or another document editor. Entirely offline: no libraries, uploads, or external requests.</p>
 <div class="controls">
 <label for="language">Language</label><select id="language"><option value="java">Java</option><option value="javascript">JavaScript</option></select>
 <label for="fontSize">Font size (pt)</label><input type="number" id="fontSize" value="10" min="7" max="24" step="1" style="width:68px">
@@ -74,7 +74,7 @@ function lex(src,lang){
  }
  return tokens.map(t=>({...t}));
 }
-function styleFor(kind,size){return `color:${palette[kind]};font-family:Consolas,'Courier New',monospace;font-size:${size}pt;font-weight:${kind==='keyword'||kind==='comment'?'700':'400'};font-style:${kind==='comment'?'italic':'normal'};background-color:${kind==='comment'?'#FFF0C2':'#ffffff'}`;}
+function styleFor(kind,size){return `color:${palette[kind]};font-family:Consolas,'Courier New',monospace;font-size:${size}pt;font-weight:${kind==='keyword'||kind==='comment'?'700':'400'};font-style:${kind==='comment'?'italic':'normal'};background-color:#ffffff`;}
 function colorHTML(toks,fontPt){return toks.map(({text,kind})=>`<span style="${styleFor(kind,fontPt)}">${htmlEscape(text)}</span>`).join('');}
 function fontPt(){return Math.max(7,Math.min(24,Number($('fontSize').value)||10));}
 function update(){let src=$('source').value;let toks=lex(src,$('language').value);$('preview').innerHTML=colorHTML(toks,fontPt());$('preview').style.fontSize=fontPt()+'pt';$('preview').style.whiteSpace=$('wrap').checked?'pre-wrap':'pre';$('status').textContent='';}
